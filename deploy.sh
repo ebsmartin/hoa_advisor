@@ -13,7 +13,10 @@
 
 set -euo pipefail
 
-APP="hoa-advisor-$(whoami)"
+# Default to the app named in fly.toml. Deriving it from $(whoami) instead
+# silently creates a *second* app the first time the two disagree.
+APP="$(sed -nE "s/^app *= *['\"]([^'\"]+)['\"].*/\1/p" fly.toml 2>/dev/null | head -1)"
+APP="${APP:-hoa-advisor}"
 SECRETS_FILE="${HOME}/.hoa-advisor-deploy.env"
 REGION="den"
 
