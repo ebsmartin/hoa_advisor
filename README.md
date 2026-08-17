@@ -201,16 +201,19 @@ into the image at build time via a gitignored staging directory.
 #    the server refuses to start otherwise, so this cannot be skipped.
 hoa set-password              # prints HOA_PASSWORD_HASH and HOA_SESSION_SECRET
 
-# 2. Stage documents + index into ./deploy (gitignored)
-hoa bundle
+# 2. Put those, plus your API key, in ~/.hoa-advisor-deploy.env
+#    HOA_PASSWORD_HASH=scrypt$...
+#    HOA_SESSION_SECRET=...
+#    HOA_ANTHROPIC_API_KEY=sk-ant-api...
 
-# 3. Deploy
-fly launch --no-deploy --name my-hoa-advisor
-fly secrets set HOA_PASSWORD_HASH='scrypt$...' \
-                HOA_SESSION_SECRET='...' \
-                HOA_ANTHROPIC_API_KEY='sk-ant-api...'
-fly deploy
+# 3. Log in to Fly (interactive, needs a browser), then deploy
+flyctl auth login
+./deploy.sh
 ```
+
+`deploy.sh` re-stages the bundle, creates the app if needed, pushes the
+secrets, and deploys — so re-deploying after adding documents is
+`hoa ingest && ./deploy.sh`.
 
 Any Docker host works — the `Dockerfile` is plain and `fly.toml` only saves
 you the flags. After changing documents, re-run `hoa ingest`, then
