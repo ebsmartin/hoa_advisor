@@ -31,42 +31,91 @@ WEB_DIR = Path(__file__).parent / "web"
 
 LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
 <title>HOA Advisor</title>
 <style>
   :root { color-scheme: light dark;
-    --bg:#f7f6f3; --panel:#fff; --ink:#1c1b19; --ink-soft:#56534d;
+    --bg:#f7f6f3; --panel:#fff; --ink:#1c1b19; --ink-soft:#56534d; --ink-faint:#8a867e;
     --line:#e0ddd6; --accent:#8a5a2b; }
   @media (prefers-color-scheme: dark) { :root {
-    --bg:#171614; --panel:#201f1c; --ink:#ece9e3; --ink-soft:#b3aea4;
+    --bg:#171614; --panel:#201f1c; --ink:#ece9e3; --ink-soft:#b3aea4; --ink-faint:#837e75;
     --line:#34322c; --accent:#d69a5f; } }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
-    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
-    display:flex; align-items:center; justify-content:center; padding:24px; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom)); }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:14px;
-    padding:30px 28px; width:100%; max-width:380px; }
-  h1 { margin:0 0 6px; font-size:19px; letter-spacing:-0.01em; }
-  p { margin:0 0 20px; color:var(--ink-soft); font-size:13.5px; }
-  label { display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:6px; }
-  input { width:100%; font:inherit; padding:11px 13px; border-radius:9px;
-    border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+    padding:30px 26px; width:100%; max-width:390px; }
+  h1 { margin:0 0 6px; font-size:20px; letter-spacing:-0.01em; }
+  p { margin:0 0 22px; color:var(--ink-soft); font-size:14px; }
+  label { display:block; font-size:13px; color:var(--ink-soft); margin-bottom:7px; }
+  .field { position:relative; display:flex; align-items:center; }
+  /* 16px keeps iOS Safari from zooming the page when the field is focused. */
+  input { width:100%; font:inherit; font-size:16px; padding:13px 52px 13px 14px;
+    border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
   input:focus { outline:none; border-color:var(--accent); }
-  button { width:100%; margin-top:14px; font:inherit; font-weight:600;
-    background:var(--accent); color:#fff; border:0; border-radius:9px;
-    padding:11px; cursor:pointer; }
-  .err { color:#c0563f; font-size:13px; margin-top:12px; }
+  .reveal { position:absolute; right:6px; height:40px; min-width:44px;
+    display:flex; align-items:center; justify-content:center;
+    background:none; border:0; cursor:pointer; color:var(--ink-faint);
+    border-radius:8px; font-size:13px; }
+  .reveal:hover, .reveal:focus-visible { color:var(--accent); }
+  .reveal svg { width:21px; height:21px; }
+  button[type=submit] { width:100%; margin-top:16px; font:inherit; font-size:16px;
+    font-weight:600; background:var(--accent); color:#fff; border:0; border-radius:10px;
+    padding:13px; cursor:pointer; min-height:48px; }
+  .err { color:#c0563f; font-size:13.5px; margin-top:12px; min-height:1.2em; }
 </style></head>
 <body>
   <form class="card" method="post" action="/login">
     <h1>HOA Advisor</h1>
     <p>This site holds private association documents. Please sign in.</p>
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" autofocus
-           autocomplete="current-password" required />
+    <div class="field">
+      <input id="password" name="password" type="password" autofocus
+             autocomplete="current-password" required />
+      <button type="button" class="reveal" id="reveal"
+              aria-label="Show password" aria-pressed="false" title="Show password">
+        <svg id="icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1.8 12S5.5 5 12 5s10.2 7 10.2 7-3.7 7-10.2 7S1.8 12 1.8 12z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <svg id="icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+             style="display:none">
+          <path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10.2 8 10.2 8a18 18 0 0 1-2.5 3.7"/>
+          <path d="M6.6 6.6A18 18 0 0 0 1.8 12S5.5 20 12 20a9 9 0 0 0 5.4-1.6"/>
+          <path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/>
+          <path d="M2 2l20 20"/>
+        </svg>
+      </button>
+    </div>
     <button type="submit">Sign in</button>
     <div class="err">__ERROR__</div>
   </form>
+<script>
+  // Reveal toggle. Keeps focus and caret position so tapping it mid-typing
+  // does not send you back to the start of the field.
+  var field = document.getElementById("password");
+  var btn = document.getElementById("reveal");
+  var showIcon = document.getElementById("icon-show");
+  var hideIcon = document.getElementById("icon-hide");
+  btn.addEventListener("click", function () {
+    var shown = field.type === "text";
+    var at = field.selectionStart;
+    field.type = shown ? "password" : "text";
+    showIcon.style.display = shown ? "" : "none";
+    hideIcon.style.display = shown ? "none" : "";
+    btn.setAttribute("aria-pressed", String(!shown));
+    var label = shown ? "Show password" : "Hide password";
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
+    field.focus();
+    try { field.setSelectionRange(at, at); } catch (e) { /* not always allowed */ }
+  });
+</script>
 </body></html>"""
 
 

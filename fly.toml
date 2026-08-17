@@ -1,46 +1,39 @@
-# Fly.io deployment. Chosen because the whole app — code, prebuilt index, and
-# documents — fits in one image, so there is no volume to provision or keep in
-# sync. Any Docker host works; this file just saves you the flags.
+# fly.toml app configuration file generated for hoa-advisor-ebsmartin on 2026-08-17T16:39:42-06:00
 #
-#   fly launch --no-deploy --name my-hoa-advisor
-#   fly secrets set HOA_PASSWORD_HASH='...' HOA_SESSION_SECRET='...' \
-#                   HOA_ANTHROPIC_API_KEY='...' HOA_OPENAI_API_KEY='...'
-#   hoa bundle && fly deploy
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
 
-app = "hoa-advisor"
-primary_region = "den"
+app = 'hoa-advisor-ebsmartin'
+primary_region = 'dfw'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
 
 [env]
-  HOA_DOCS_ROOT = "/app/documents"
-  HOA_DATA_DIR = "/app/data"
-  # Fly terminates TLS in front of the app, so the session cookie is Secure.
-  HOA_HTTPS = "1"
+  HOA_DATA_DIR = '/app/data'
+  HOA_DOCS_ROOT = '/app/documents'
+  HOA_HTTPS = '1'
 
 [http_service]
   internal_port = 8077
   force_https = true
-  # Scale to zero when idle: this is a two-person app, and a cold start is a
-  # few seconds. Keeping a machine warm costs more than it saves.
-  auto_stop_machines = "stop"
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
 
-  [http_service.http_options.response]
-    pristine = true          # do not buffer; the UI streams answers over SSE
+  [http_service.http_options]
+    [http_service.http_options.response]
+      pristine = true
 
   [[http_service.checks]]
-    grace_period = "20s"
-    interval = "30s"
-    method = "GET"
-    path = "/healthz"
-    timeout = "5s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+    method = 'GET'
+    path = '/healthz'
 
 [[vm]]
-  # The embedding matrix is held in memory (~9 MB) alongside the model client;
-  # 512 MB is comfortable and 256 MB is not.
-  memory = "512mb"
-  cpu_kind = "shared"
+  memory = '512mb'
+  cpu_kind = 'shared'
   cpus = 1
+  memory_mb = 512

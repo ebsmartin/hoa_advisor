@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>HOA Advisor</title>
 <style>
   :root {
@@ -48,9 +48,13 @@
   #sidebar {
     width: 260px; flex-shrink: 0;
     border-right: 1px solid var(--line); background: var(--panel);
-    display: flex; flex-direction: column; height: 100vh;
+    display: flex; flex-direction: column;
+    /* dvh, not vh: on mobile browsers vh includes the collapsing address bar,
+       which leaves the bottom of the list unreachable. */
+    height: 100dvh;
   }
-  body.sidebar-hidden #sidebar { display: none; }
+  body.sidebar-collapsed #sidebar { display: none; }
+  #backdrop { display: none; }
   .sb-head {
     padding: 12px 14px; border-bottom: 1px solid var(--line);
     display: flex; gap: 8px; align-items: center;
@@ -88,7 +92,73 @@
     border-top: 1px solid var(--line); padding: 9px 14px;
     font-size: 11.5px; color: var(--ink-faint);
   }
-  @media (max-width: 720px) { #sidebar { position: fixed; z-index: 30; box-shadow: 0 0 40px #0005; } }
+  /* --- small screens -------------------------------------------------- */
+  @media (max-width: 780px) {
+    /* Off-canvas by default; the toggle slides it in over the conversation
+       rather than squeezing an already-narrow column. */
+    #sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 40;
+      width: min(84vw, 320px);
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      box-shadow: 0 0 40px #0006;
+      padding-top: env(safe-area-inset-top);
+    }
+    body.sidebar-collapsed #sidebar { display: flex; }
+    body.sidebar-open #sidebar { transform: none; }
+    body.sidebar-open #backdrop {
+      display: block; position: fixed; inset: 0; z-index: 35; background: #0006;
+    }
+
+    header {
+      gap: 8px; padding: 10px 12px;
+      padding-top: calc(10px + env(safe-area-inset-top));
+    }
+    header h1 { font-size: 15px; }
+    .status { display: none; }              /* counts belong in Documents */
+    button.ghost { padding: 8px 10px; min-height: 40px; }
+    .label-long { display: none; }          /* "Review a violation notice" */
+    .label-short { display: inline; }       /* becomes an icon/short word   */
+
+    .wrap { padding: 16px 14px 28px; }
+    .intro h2 { font-size: 19px; }
+    .examples { gap: 10px; }
+    .examples button { font-size: 15px; padding: 12px 16px; min-height: 46px; }
+
+    .q { padding: 10px 13px; }
+    .a h3 { font-size: 15px; }
+    .card { padding: 11px 12px; }
+    .card-head { gap: 6px; }
+    .card-actions { flex-wrap: wrap; gap: 10px 14px; }
+    .cite { padding: 4px 6px; min-width: 19px; font-size: 11px; }  /* tappable */
+
+    /* Touch targets. Anything under ~44px is a miss-tap on glass, and the
+       sidebar rows are the things you hit most often on a phone. */
+    .sb-head { padding: 12px; }
+    .sb-new { min-height: 46px; font-size: 15px; }
+    .sb-list { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+    .sb-item { padding: 12px 11px; font-size: 15px; gap: 10px; }
+    .sb-del { opacity: 1; min-width: 40px; min-height: 40px; font-size: 20px; }
+    .sb-group { padding: 14px 10px 6px; }
+    .sb-foot { padding: 11px 14px calc(11px + env(safe-area-inset-bottom)); }
+    .sources-head { padding: 4px 0; }
+
+    footer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+    .hint { display: none; }
+    .composer { gap: 8px; }
+    button.send { padding: 12px 16px; min-height: 48px; }
+    textarea { min-height: 50px; padding: 12px 13px; }
+
+    dialog { max-height: 88dvh; }
+    .dlg-body { padding: 8px 12px 14px; }
+    table { font-size: 12.5px; }
+    th, td { padding: 6px 5px; }
+  }
+
+  @media (min-width: 781px) { .label-short { display: none; } }
+
+  /* Never let the browser zoom on focus; 16px is the iOS Safari threshold. */
+  @media (max-width: 780px) { textarea, input { font-size: 16px; } }
 
   header {
     display: flex; align-items: center; gap: 14px;
@@ -97,7 +167,10 @@
     background: var(--panel);
     position: sticky; top: 0; z-index: 10;
   }
-  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  header h1 {
+    font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -0.01em;
+    white-space: nowrap;   /* never wrap the title into the button row */
+  }
   .status { font-size: 12.5px; color: var(--ink-faint); }
   .spacer { flex: 1; }
   button.ghost {
@@ -265,6 +338,7 @@
     border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel);
   }
   .dlg-body { padding: 8px 18px 18px; overflow: auto; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
   th { color: var(--ink-faint); font-weight: 600; font-size: 11.5px;
@@ -273,6 +347,7 @@
 </style>
 </head>
 <body>
+<div id="backdrop"></div>
 <aside id="sidebar">
   <div class="sb-head">
     <button class="sb-new" id="sb-new">+ New chat</button>
@@ -284,14 +359,22 @@
 <div id="shell">
 <header>
   <button class="ghost" id="btn-sidebar" title="Toggle sidebar">☰</button>
-  <h1>HOA Advisor</h1>
+  <h1><span class="label-long">HOA Advisor</span><span class="label-short">HOA</span></h1>
   <span class="status" id="status">loading…</span>
   <span class="spacer"></span>
-  <button class="ghost" id="btn-violation">Review a violation notice</button>
-  <button class="ghost" id="btn-docs">Documents</button>
-  <button class="ghost" id="btn-new">New chat</button>
+  <button class="ghost" id="btn-violation" title="Review a violation notice">
+    <span class="label-long">Review a violation notice</span><span class="label-short">Notice</span>
+  </button>
+  <button class="ghost" id="btn-docs" title="Documents">
+    <span class="label-long">Documents</span><span class="label-short">Docs</span>
+  </button>
+  <button class="ghost" id="btn-new" title="New chat">
+    <span class="label-long">New chat</span><span class="label-short">New</span>
+  </button>
   <form method="post" action="/logout" id="logout-form" style="display:none;margin:0">
-    <button class="ghost" type="submit">Sign out</button>
+    <button class="ghost" type="submit" title="Sign out">
+      <span class="label-long">Sign out</span><span class="label-short">Exit</span>
+    </button>
   </form>
 </header>
 
@@ -818,8 +901,10 @@ async function openChat(id) {
     }
   }
   loadChatList();
+  if (narrow()) toggleSidebar(false);
   scrollToBottom(true);
-  input.focus();
+  // Don't focus on a phone: it pops the keyboard over the answer just loaded.
+  if (!narrow()) input.focus();
 }
 
 function startNewChat() {
@@ -827,10 +912,15 @@ function startNewChat() {
   thread.innerHTML = "";
   renderIntro();
   loadChatList();
-  input.focus();
+  if (narrow()) toggleSidebar(false); else input.focus();
 }
 
 /* ---------- wiring ---------- */
+
+// The full prompt wraps and clips at phone widths; shorten it there.
+if (window.matchMedia("(max-width: 780px)").matches) {
+  input.placeholder = "Ask about your HOA documents…";
+}
 
 function autosize() {
   input.style.height = "auto";
@@ -874,8 +964,29 @@ document.addEventListener("drop", e => {
 
 document.getElementById("btn-new").onclick = startNewChat;
 document.getElementById("sb-new").onclick = startNewChat;
-document.getElementById("btn-sidebar").onclick = () =>
-  document.body.classList.toggle("sidebar-hidden");
+const narrow = () => window.matchMedia("(max-width: 780px)").matches;
+
+function toggleSidebar(force) {
+  const body = document.body;
+  if (narrow()) {
+    const open = force !== undefined ? force : !body.classList.contains("sidebar-open");
+    body.classList.toggle("sidebar-open", open);
+  } else {
+    body.classList.toggle("sidebar-collapsed");
+  }
+}
+
+document.getElementById("btn-sidebar").onclick = () => toggleSidebar();
+document.getElementById("backdrop").onclick = () => toggleSidebar(false);
+// Escape closes the drawer, matching every other overlay on a phone.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("sidebar-open")) {
+    toggleSidebar(false);
+  }
+});
+// Leaving the narrow breakpoint must not strand the page in overlay state.
+window.matchMedia("(max-width: 780px)").addEventListener("change", () =>
+  document.body.classList.remove("sidebar-open"));
 
 document.getElementById("btn-docs").onclick = async () => {
   const dialog = document.getElementById("docs-dialog");
@@ -893,10 +1004,10 @@ document.getElementById("btn-docs").onclick = async () => {
       <td class="num-col">${d.ocr_pages || "—"}</td>
       <td class="num-col">${d.chunks}</td>
     </tr>`).join("");
-  body.innerHTML = `<table>
+  body.innerHTML = `<div class="table-scroll"><table>
     <thead><tr><th>Title</th><th>Type</th><th>Folder</th><th>Year</th>
     <th>Pages</th><th>OCR</th><th>Chunks</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
+    <tbody>${rows}</tbody></table></div>`;
 };
 
 function renderIntro() {
@@ -927,7 +1038,7 @@ function renderIntro() {
   } catch {
     document.getElementById("status").textContent = "index unavailable";
   }
-  input.focus();
+  if (!narrow()) input.focus();
 })();
 </script>
 </body>
