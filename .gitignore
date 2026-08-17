@@ -1,0 +1,16 @@
+# Local index, caches, and anything derived from the documents
+data/
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+*.egg-info/
+config.toml
+
+# Never commit documents or secrets
+documents/
+deploy/
+*.pdf
+*.docx
+*_API_KEY.txt
+.env

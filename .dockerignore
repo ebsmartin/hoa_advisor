@@ -1,0 +1,13 @@
+# The build context deliberately DOES include deploy/ — that is how your
+# documents and prebuilt index reach the image. Everything below is either
+# irrelevant to the runtime or must never be in an image layer.
+.git
+.venv
+__pycache__
+*.pyc
+.ruff_cache
+*.egg-info
+data
+config.toml
+.env
+*_API_KEY.txt

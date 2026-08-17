@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HOA Advisor</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f6f3;
+    --panel: #ffffff;
+    --panel-2: #f0eeea;
+    --ink: #1c1b19;
+    --ink-soft: #56534d;
+    --ink-faint: #8a867e;
+    --line: #e0ddd6;
+    --accent: #8a5a2b;
+    --accent-soft: #f2e7db;
+    --user-bg: #e8e4dc;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171614;
+      --panel: #201f1c;
+      --panel-2: #282621;
+      --ink: #ece9e3;
+      --ink-soft: #b3aea4;
+      --ink-faint: #837e75;
+      --line: #34322c;
+      --accent: #d69a5f;
+      --accent-soft: #33291d;
+      --user-bg: #2b2823;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    display: flex; flex-direction: row;
+  }
+  #shell { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  #sidebar {
+    width: 260px; flex-shrink: 0;
+    border-right: 1px solid var(--line); background: var(--panel);
+    display: flex; flex-direction: column; height: 100vh;
+  }
+  body.sidebar-hidden #sidebar { display: none; }
+  .sb-head {
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    display: flex; gap: 8px; align-items: center;
+  }
+  .sb-new {
+    flex: 1; font: inherit; font-size: 13.5px; font-weight: 600;
+    background: var(--accent); color: #fff; border: 0;
+    border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  }
+  .sb-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .sb-empty { color: var(--ink-faint); font-size: 12.5px; padding: 14px 8px; }
+  .sb-group {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--ink-faint); padding: 12px 8px 5px;
+  }
+  .sb-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 9px; border-radius: 8px; cursor: pointer;
+    font-size: 13.5px; color: var(--ink-soft);
+  }
+  .sb-item:hover { background: var(--panel-2); color: var(--ink); }
+  .sb-item.active { background: var(--accent-soft); color: var(--ink); }
+  .sb-title {
+    flex: 1; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sb-kind { font-size: 11px; opacity: 0.75; }
+  .sb-del {
+    opacity: 0; font: inherit; font-size: 15px; line-height: 1;
+    background: none; border: 0; color: var(--ink-faint); cursor: pointer; padding: 0 2px;
+  }
+  .sb-item:hover .sb-del { opacity: 1; }
+  .sb-del:hover { color: #c0563f; }
+  .sb-foot {
+    border-top: 1px solid var(--line); padding: 9px 14px;
+    font-size: 11.5px; color: var(--ink-faint);
+  }
+  @media (max-width: 720px) { #sidebar { position: fixed; z-index: 30; box-shadow: 0 0 40px #0005; } }
+
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  .status { font-size: 12.5px; color: var(--ink-faint); }
+  .spacer { flex: 1; }
+  button.ghost {
+    font: inherit; font-size: 13px;
+    background: transparent; color: var(--ink-soft);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 5px 11px; cursor: pointer;
+  }
+  button.ghost:hover { background: var(--panel-2); color: var(--ink); }
+
+  main { flex: 1; overflow-y: auto; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 26px 20px 40px; }
+
+  .intro h2 { font-size: 21px; margin: 0 0 6px; font-weight: 640; letter-spacing: -0.015em; }
+  .intro p { color: var(--ink-soft); margin: 0 0 18px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; }
+  .examples button {
+    font: inherit; font-size: 13.5px; text-align: left;
+    background: var(--panel); color: var(--ink-soft);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 14px; cursor: pointer;
+  }
+  .examples button:hover { border-color: var(--accent); color: var(--ink); }
+
+  .turn { margin: 0 0 26px; }
+  .q {
+    background: var(--user-bg); border-radius: var(--radius);
+    padding: 11px 15px; margin-bottom: 16px;
+    font-weight: 520;
+  }
+  .a { min-height: 1.6em; }
+  .a p { margin: 0 0 12px; }
+  .a ul, .a ol { margin: 0 0 12px; padding-left: 22px; }
+  .a li { margin: 3px 0; }
+  .a h3 { font-size: 15.5px; margin: 18px 0 8px; }
+  .a strong { font-weight: 640; }
+  .a code {
+    font-family: var(--mono); font-size: 0.9em;
+    background: var(--panel-2); padding: 1px 5px; border-radius: 4px;
+  }
+  .a blockquote {
+    margin: 0 0 12px; padding: 2px 0 2px 14px;
+    border-left: 3px solid var(--line); color: var(--ink-soft);
+  }
+
+  .cite {
+    display: inline-block; vertical-align: super;
+    font-size: 10.5px; font-weight: 650; line-height: 1;
+    min-width: 15px; text-align: center;
+    padding: 2.5px 4px; margin: 0 1px;
+    border-radius: 5px; cursor: pointer;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid transparent;
+  }
+  .cite:hover { border-color: var(--accent); }
+
+  .thinking { color: var(--ink-faint); font-size: 13.5px; }
+  .thinking::after {
+    content: "▍"; animation: blink 1s steps(2) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .sources { margin-top: 18px; }
+  .sources-head {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--ink-faint); margin-bottom: 9px;
+    cursor: pointer; user-select: none;
+  }
+  .card {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); padding: 12px 14px; margin-bottom: 9px;
+    scroll-margin-top: 70px;
+  }
+  .card.flash { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .card-head {
+    display: flex; gap: 9px; align-items: baseline; flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .num {
+    font-size: 11px; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); border-radius: 5px; padding: 2px 6px;
+  }
+  .card-title { font-weight: 600; font-size: 14px; }
+  .card-meta { font-size: 12.5px; color: var(--ink-faint); }
+  .card-heading {
+    font-size: 12.5px; color: var(--ink-soft); font-family: var(--mono);
+    margin-bottom: 6px;
+  }
+  .snippet {
+    font-size: 13px; color: var(--ink-soft); white-space: pre-wrap;
+    max-height: 6.6em; overflow: hidden; position: relative;
+  }
+  .snippet.open { max-height: none; }
+  .card-actions { margin-top: 8px; display: flex; gap: 12px; font-size: 12.5px; }
+  .card-actions a, .card-actions button {
+    color: var(--accent); text-decoration: none; cursor: pointer;
+    background: none; border: 0; padding: 0; font: inherit; font-size: 12.5px;
+  }
+  .card-actions a:hover, .card-actions button:hover { text-decoration: underline; }
+  .badge {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--ink-faint); border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 5px;
+  }
+
+  .notice-card {
+    border: 1px solid var(--accent); border-radius: var(--radius);
+    background: var(--accent-soft); padding: 12px 14px; margin-bottom: 16px;
+  }
+  .notice-card h4 {
+    margin: 0 0 8px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--accent);
+  }
+  .notice-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; }
+  .notice-card dt { color: var(--ink-faint); font-size: 12.5px; }
+  .notice-card dd { margin: 0; font-size: 13.5px; }
+  .stage { color: var(--ink-faint); font-size: 13.5px; }
+  .stage::after { content: " ▍"; animation: blink 1s steps(2) infinite; }
+  .a pre {
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 12px 14px; overflow-x: auto;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+    white-space: pre-wrap;
+  }
+  .a pre code { background: none; padding: 0; font-size: inherit; }
+  .copy-btn {
+    font: inherit; font-size: 12.5px; color: var(--accent);
+    background: none; border: 0; padding: 0; cursor: pointer; margin-bottom: 8px;
+  }
+  .copy-btn:hover { text-decoration: underline; }
+
+  .err {
+    border: 1px solid #c0563f; background: #c0563f18;
+    border-radius: var(--radius); padding: 11px 14px; color: var(--ink);
+  }
+
+  footer {
+    border-top: 1px solid var(--line); background: var(--panel);
+    padding: 12px 20px 16px;
+  }
+  .composer { max-width: 860px; margin: 0 auto; display: flex; gap: 9px; align-items: flex-end; }
+  textarea {
+    flex: 1; resize: none; font: inherit;
+    background: var(--bg); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px 13px; max-height: 180px; min-height: 44px;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  button.send {
+    font: inherit; font-weight: 600;
+    background: var(--accent); color: #fff;
+    border: 0; border-radius: 10px; padding: 12px 20px; cursor: pointer;
+  }
+  button.send:disabled { opacity: 0.45; cursor: default; }
+  .hint { max-width: 860px; margin: 7px auto 0; font-size: 11.5px; color: var(--ink-faint); }
+
+  dialog {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); color: var(--ink);
+    max-width: 760px; width: 92vw; max-height: 80vh; padding: 0;
+  }
+  dialog::backdrop { background: #0008; }
+  .dlg-head {
+    display: flex; align-items: center; padding: 14px 18px;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel);
+  }
+  .dlg-body { padding: 8px 18px 18px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink-faint); font-weight: 600; font-size: 11.5px;
+       text-transform: uppercase; letter-spacing: 0.05em; }
+  td.num-col { text-align: right; color: var(--ink-faint); }
+</style>
+</head>
+<body>
+<aside id="sidebar">
+  <div class="sb-head">
+    <button class="sb-new" id="sb-new">+ New chat</button>
+  </div>
+  <div class="sb-list" id="sb-list"></div>
+  <div class="sb-foot" id="sb-foot"></div>
+</aside>
+
+<div id="shell">
+<header>
+  <button class="ghost" id="btn-sidebar" title="Toggle sidebar">☰</button>
+  <h1>HOA Advisor</h1>
+  <span class="status" id="status">loading…</span>
+  <span class="spacer"></span>
+  <button class="ghost" id="btn-violation">Review a violation notice</button>
+  <button class="ghost" id="btn-docs">Documents</button>
+  <button class="ghost" id="btn-new">New chat</button>
+  <form method="post" action="/logout" id="logout-form" style="display:none;margin:0">
+    <button class="ghost" type="submit">Sign out</button>
+  </form>
+</header>
+
+<main id="main">
+  <div class="wrap" id="thread"></div>
+</main>
+
+<footer>
+  <div class="composer">
+    <textarea id="input" rows="1" placeholder="Ask about rules, fees, approvals, meetings…"></textarea>
+    <button class="send" id="send">Ask</button>
+  </div>
+  <div class="hint">Enter to send · Shift+Enter for a new line</div>
+  <input type="file" id="notice-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.gif" hidden />
+</footer>
+</div>
+
+<dialog id="docs-dialog">
+  <div class="dlg-head">
+    <strong>Indexed documents</strong>
+    <span class="spacer"></span>
+    <button class="ghost" onclick="document.getElementById('docs-dialog').close()">Close</button>
+  </div>
+  <div class="dlg-body" id="docs-body"></div>
+</dialog>
+
+<script>
+const EXAMPLES = [
+  "Can I install solar panels, and what approval do I need?",
+  "What are the rules for parking and guest vehicles?",
+  "What happens if I pay my assessment late?",
+  "What is the process for making an exterior change to my unit?",
+  "Who is responsible for the roof — the owner or the association?",
+  "What did the board decide about the parking task force?",
+];
+
+const thread = document.getElementById("thread");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+let busy = false;
+
+/* ---------- small helpers ---------- */
+
+function esc(s) {
+  return s.replace(/[&<>"']/g, c => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+/* Minimal Markdown: enough for the shapes the model actually emits, with no
+   external dependency and escaping applied before any tag is introduced. */
+function renderMarkdown(src) {
+  const lines = esc(src).split("\n");
+  let html = "";
+  let list = null;
+  let fence = null;   // buffered lines of an open ``` block
+
+  const closeList = () => { if (list) { html += `</${list}>`; list = null; } };
+
+  for (let raw of lines) {
+    const line = raw.trimEnd();
+
+    // Fenced blocks hold the draft letter, so they must survive verbatim —
+    // no inline formatting, no citation chips, no list detection inside.
+    if (/^\s*```/.test(line)) {
+      if (fence === null) { closeList(); fence = []; }
+      else { html += `<pre><code>${fence.join("\n")}</code></pre>`; fence = null; }
+      continue;
+    }
+    if (fence !== null) { fence.push(raw); continue; }
+
+    if (!line.trim()) { closeList(); continue; }
+
+    const h = line.match(/^#{1,4}\s+(.*)$/);
+    if (h) { closeList(); html += `<h3>${inline(h[1])}</h3>`; continue; }
+
+    const q = line.match(/^&gt;\s?(.*)$/);
+    if (q) { closeList(); html += `<blockquote>${inline(q[1])}</blockquote>`; continue; }
+
+    const ul = line.match(/^\s*[-*•]\s+(.*)$/);
+    if (ul) {
+      if (list !== "ul") { closeList(); html += "<ul>"; list = "ul"; }
+      html += `<li>${inline(ul[1])}</li>`;
+      continue;
+    }
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (ol) {
+      if (list !== "ol") { closeList(); html += "<ol>"; list = "ol"; }
+      html += `<li>${inline(ol[1])}</li>`;
+      continue;
+    }
+
+    closeList();
+    html += `<p>${inline(line)}</p>`;
+  }
+  closeList();
+  if (fence !== null) html += `<pre><code>${fence.join("\n")}</code></pre>`;
+  return html;
+}
+
+function inline(s) {
+  return s
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    // A run of adjacent markers — [1], [2][5], [1, 3], even [1][4][1] — becomes
+    // one deduplicated group of chips. The model sometimes repeats a number
+    // within a run, and two identical chips side by side just look like a bug.
+    .replace(/(?:\[\d+(?:\s*,\s*\d+)*\])+/g, run => {
+      const seen = [];
+      for (const n of run.match(/\d+/g)) if (!seen.includes(n)) seen.push(n);
+      return seen.map(n => `<span class="cite" data-n="${n}">${n}</span>`).join("");
+    });
+}
+
+function el(tag, cls, html) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (html != null) node.innerHTML = html;
+  return node;
+}
+
+/* Follow the stream only while the reader is already at the bottom. Scrolling
+   up to read a source card mid-answer should not be yanked back every token. */
+function scrollToBottom(force) {
+  const main = document.getElementById("main");
+  const atBottom = main.scrollHeight - main.scrollTop - main.clientHeight < 120;
+  if (force || atBottom) main.scrollTop = main.scrollHeight;
+}
+
+/* ---------- source cards ---------- */
+
+function sourceCard(src, turnId) {
+  const card = el("div", "card");
+  card.id = `src-${turnId}-${src.number}`;
+
+  const head = el("div", "card-head");
+  head.appendChild(el("span", "num", String(src.number)));
+  head.appendChild(el("span", "card-title", esc(src.title)));
+  const meta = [src.doc_year, src.doc_type, src.page_label].filter(Boolean).join(" · ");
+  head.appendChild(el("span", "card-meta", esc(meta)));
+  if (src.has_ocr) head.appendChild(el("span", "badge", "OCR"));
+  card.appendChild(head);
+
+  if (src.heading) card.appendChild(el("div", "card-heading", esc(src.heading)));
+
+  const snippet = el("div", "snippet", esc(src.text));
+  card.appendChild(snippet);
+
+  const actions = el("div", "card-actions");
+  const toggle = el("button", null, "Show full excerpt");
+  toggle.onclick = () => {
+    snippet.classList.toggle("open");
+    toggle.textContent = snippet.classList.contains("open")
+      ? "Collapse excerpt" : "Show full excerpt";
+  };
+  actions.appendChild(toggle);
+
+  const open = el("a", null,
+    src.kind === "pdf" ? `Open PDF at ${src.page_label}` : "Open document");
+  open.href = src.kind === "pdf"
+    ? `/api/doc/${src.doc_id}/file#page=${src.page_start}`
+    : `/api/doc/${src.doc_id}/file`;
+  open.target = "_blank";
+  open.rel = "noopener";
+  actions.appendChild(open);
+
+  const path = el("span", "card-meta", esc(src.rel_path));
+  actions.appendChild(path);
+  card.appendChild(actions);
+
+  return card;
+}
+
+function wireCitations(answerEl, turnId) {
+  answerEl.querySelectorAll(".cite").forEach(chip => {
+    chip.onclick = () => {
+      const target = document.getElementById(`src-${turnId}-${chip.dataset.n}`);
+      if (!target) return;
+      const wrapper = target.closest(".sources");
+      if (wrapper && wrapper.dataset.collapsed === "1") {
+        wrapper.querySelector(".sources-head").click();
+      }
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.add("flash");
+      setTimeout(() => target.classList.remove("flash"), 1600);
+    };
+  });
+}
+
+/* ---------- chat ---------- */
+
+async function ask(question) {
+  if (busy || !question.trim()) return;
+  busy = true;
+  sendBtn.disabled = true;
+  document.getElementById("intro")?.remove();
+
+  const turnId = Date.now();
+  const turn = el("div", "turn");
+  turn.appendChild(el("div", "q", esc(question)));
+  const answer = el("div", "a");
+  answer.appendChild(el("span", "thinking", "Searching the documents"));
+  turn.appendChild(answer);
+  const sourcesWrap = el("div", "sources");
+  turn.appendChild(sourcesWrap);
+  thread.appendChild(turn);
+  scrollToBottom(true);
+
+  let text = "";
+  let sources = [];
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, conversation_id: conversationId }),
+    });
+    if (!response.ok) throw new Error(`server returned ${response.status}`);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      let split;
+      while ((split = buffer.indexOf("\n\n")) !== -1) {
+        const frame = buffer.slice(0, split);
+        buffer = buffer.slice(split + 2);
+
+        const evLine = frame.match(/^event: (.+)$/m);
+        const dataLine = frame.match(/^data: ([\s\S]*)$/m);
+        if (!evLine || !dataLine) continue;
+        const event = evLine[1];
+        const data = JSON.parse(dataLine[1]);
+
+        if (event === "conversation") {
+          conversationId = data.id;
+        } else if (event === "sources") {
+          sources = data;
+          renderSources(sourcesWrap, sources, turnId);
+          if (sources.length) {
+            answer.querySelector(".thinking").textContent =
+              `Reading ${sources.length} excerpts`;
+          }
+        } else if (event === "token") {
+          text += data;
+          answer.innerHTML = renderMarkdown(text);
+          wireCitations(answer, turnId);
+          scrollToBottom();
+        } else if (event === "error") {
+          answer.innerHTML = "";
+          answer.appendChild(el("div", "err", esc(data.message)));
+        } else if (event === "done") {
+          const note = el("div", "card-meta",
+            `${data.input_tokens.toLocaleString()} in · ` +
+            `${data.output_tokens.toLocaleString()} out · $${data.cost_usd.toFixed(4)}`);
+          note.style.marginTop = "10px";
+          answer.appendChild(note);
+        }
+      }
+    }
+
+    if (text) loadChatList();
+  } catch (err) {
+    answer.innerHTML = "";
+    answer.appendChild(el("div", "err", esc(String(err))));
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+    input.focus();
+    scrollToBottom();
+  }
+}
+
+function renderSources(wrap, sources, turnId) {
+  wrap.innerHTML = "";
+  if (!sources.length) return;
+  const head = el("div", "sources-head", `${sources.length} sources ▾`);
+  const body = el("div");
+  sources.forEach(src => body.appendChild(sourceCard(src, turnId)));
+  head.onclick = () => {
+    const hidden = body.style.display === "none";
+    body.style.display = hidden ? "" : "none";
+    wrap.dataset.collapsed = hidden ? "0" : "1";
+    head.textContent = `${sources.length} sources ${hidden ? "▾" : "▸"}`;
+  };
+  wrap.appendChild(head);
+  wrap.appendChild(body);
+}
+
+/* ---------- violation notice review ---------- */
+
+function noticeCard(data) {
+  const card = el("div", "notice-card");
+  const f = data.facts || {};
+  const rows = [
+    ["File", data.filename + (data.pages > 1 ? ` · ${data.pages} pages` : "") +
+             (data.ocr_pages ? ` · ${data.ocr_pages} OCR'd` : "")],
+    ["Alleged", f.alleged_violation],
+    ["Cites", (f.cited_provisions || []).join("; ")],
+    ["Deadline", f.deadline],
+    ["Penalty", f.fine_or_penalty],
+    ["Sender", f.sender],
+  ].filter(r => r[1]);
+  card.innerHTML = "<h4>Violation notice</h4><dl>" +
+    rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("") + "</dl>";
+  return card;
+}
+
+/* The draft letter is the thing the user actually leaves with, so give each
+   fenced block a one-click copy rather than making them select it by hand. */
+function wireCopyButtons(answerEl) {
+  answerEl.querySelectorAll("pre").forEach(pre => {
+    if (pre.previousElementSibling?.classList?.contains("copy-btn")) return;
+    const btn = el("button", "copy-btn", "Copy draft");
+    btn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(pre.innerText);
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = "Copy draft"; }, 1800);
+      } catch {
+        btn.textContent = "Press Ctrl+C to copy";
+      }
+    };
+    pre.parentNode.insertBefore(btn, pre);
+  });
+}
+
+async function reviewNotice(file) {
+  if (busy || !file) return;
+  busy = true;
+  sendBtn.disabled = true;
+  document.getElementById("intro")?.remove();
+
+  const turnId = Date.now();
+  const turn = el("div", "turn");
+  turn.appendChild(el("div", "q", "Review this violation notice: " + esc(file.name)));
+  const answer = el("div", "a");
+  answer.appendChild(el("span", "stage", "Uploading"));
+  turn.appendChild(answer);
+  const sourcesWrap = el("div", "sources");
+  turn.appendChild(sourcesWrap);
+  thread.appendChild(turn);
+  scrollToBottom(true);
+
+  let text = "";
+  let noticeEl = null;
+
+  const setStage = (msg) => {
+    if (text) return;                       // real output has started
+    answer.innerHTML = "";
+    if (noticeEl) answer.appendChild(noticeEl);
+    answer.appendChild(el("span", "stage", msg));
+  };
+
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch("/api/violation", { method: "POST", body: form });
+    if (!response.ok) {
+      let detail = `server returned ${response.status}`;
+      try { detail = (await response.json()).detail || detail; } catch {}
+      throw new Error(detail);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      let split;
+      while ((split = buffer.indexOf("\n\n")) !== -1) {
+        const frame = buffer.slice(0, split);
+        buffer = buffer.slice(split + 2);
+        const evLine = frame.match(/^event: (.+)$/m);
+        const dataLine = frame.match(/^data: ([\s\S]*)$/m);
+        if (!evLine || !dataLine) continue;
+        const event = evLine[1];
+        const data = JSON.parse(dataLine[1]);
+
+        if (event === "conversation") {
+          conversationId = data.id;
+        } else if (event === "stage") {
+          setStage(data.message);
+        } else if (event === "notice") {
+          noticeEl = noticeCard(data);
+          setStage("Checking your governing documents");
+        } else if (event === "sources") {
+          renderSources(sourcesWrap, data, turnId);
+        } else if (event === "token") {
+          text += data;
+          answer.innerHTML = "";
+          if (noticeEl) answer.appendChild(noticeEl);
+          const body = el("div", null, renderMarkdown(text));
+          answer.appendChild(body);
+          wireCitations(body, turnId);
+          wireCopyButtons(body);
+          scrollToBottom();
+        } else if (event === "error") {
+          answer.innerHTML = "";
+          if (noticeEl) answer.appendChild(noticeEl);
+          answer.appendChild(el("div", "err", esc(data.message)));
+        } else if (event === "done") {
+          const note = el("div", "card-meta",
+            `${data.input_tokens.toLocaleString()} in · ` +
+            `${data.output_tokens.toLocaleString()} out · $${data.cost_usd.toFixed(4)}`);
+          note.style.marginTop = "10px";
+          answer.appendChild(note);
+        }
+      }
+    }
+
+    if (text) loadChatList();
+  } catch (err) {
+    answer.innerHTML = "";
+    answer.appendChild(el("div", "err", esc(String(err))));
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+    scrollToBottom();
+  }
+}
+
+/* ---------- conversation sidebar ---------- */
+
+let conversationId = null;
+
+function relativeDay(iso) {
+  const then = new Date(iso + (iso.endsWith("Z") ? "" : "Z"));
+  const days = Math.floor((Date.now() - then.getTime()) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return "This week";
+  if (days < 30) return "This month";
+  return "Older";
+}
+
+async function loadChatList() {
+  let items = [];
+  try { items = await (await fetch("/api/chats")).json(); } catch { /* offline */ }
+
+  const list = document.getElementById("sb-list");
+  list.innerHTML = "";
+  if (!items.length) {
+    list.appendChild(el("div", "sb-empty", "No saved chats yet.<br>Ask a question to start one."));
+    document.getElementById("sb-foot").textContent = "";
+    return;
+  }
+
+  let group = null;
+  for (const item of items) {
+    const label = relativeDay(item.updated_at);
+    if (label !== group) { group = label; list.appendChild(el("div", "sb-group", esc(label))); }
+
+    const row = el("div", "sb-item" + (item.id === conversationId ? " active" : ""));
+    if (item.kind === "violation") row.appendChild(el("span", "sb-kind", "&#9873;"));
+    row.appendChild(el("span", "sb-title", esc(item.title)));
+
+    const del = el("button", "sb-del", "&times;");
+    del.title = "Delete";
+    del.onclick = async (e) => {
+      e.stopPropagation();
+      if (!confirm(`Delete "${item.title}"?`)) return;
+      await fetch(`/api/chats/${item.id}`, { method: "DELETE" });
+      if (item.id === conversationId) startNewChat();
+      else loadChatList();
+    };
+    row.appendChild(del);
+
+    row.onclick = () => openChat(item.id);
+    list.appendChild(row);
+  }
+  document.getElementById("sb-foot").textContent =
+    `${items.length} saved conversation${items.length === 1 ? "" : "s"}`;
+}
+
+/* Replay a stored conversation. Sources are re-rendered from what was saved
+   with each answer, so citation chips stay clickable in old chats. */
+async function openChat(id) {
+  if (busy) return;
+  let data;
+  try { data = await (await fetch(`/api/chats/${id}`)).json(); }
+  catch { return; }
+
+  conversationId = id;
+  thread.innerHTML = "";
+
+  for (const message of data.messages) {
+    if (message.role === "user") {
+      const turn = el("div", "turn");
+      turn.dataset.turn = "1";
+      turn.appendChild(el("div", "q", esc(message.content)));
+      thread.appendChild(turn);
+      if (message.meta && message.meta.notice) {
+        thread.lastChild.appendChild(noticeCard(message.meta.notice));
+      }
+    } else {
+      const turn = thread.lastChild || thread.appendChild(el("div", "turn"));
+      const turnId = `saved-${id}-${turn.childElementCount}`;
+      const answer = el("div", "a", renderMarkdown(message.content));
+      turn.appendChild(answer);
+      const wrap = el("div", "sources");
+      turn.appendChild(wrap);
+      renderSources(wrap, message.sources || [], turnId);
+      wireCitations(answer, turnId);
+      wireCopyButtons(answer);
+      if (message.meta && message.meta.cost_usd != null) {
+        const note = el("div", "card-meta",
+          `${(message.meta.input_tokens || 0).toLocaleString()} in · ` +
+          `${(message.meta.output_tokens || 0).toLocaleString()} out · ` +
+          `$${Number(message.meta.cost_usd).toFixed(4)}`);
+        note.style.marginTop = "10px";
+        answer.appendChild(note);
+      }
+    }
+  }
+  loadChatList();
+  scrollToBottom(true);
+  input.focus();
+}
+
+function startNewChat() {
+  conversationId = null;
+  thread.innerHTML = "";
+  renderIntro();
+  loadChatList();
+  input.focus();
+}
+
+/* ---------- wiring ---------- */
+
+function autosize() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 180) + "px";
+}
+
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    const q = input.value;
+    input.value = "";
+    autosize();
+    ask(q);
+  }
+});
+sendBtn.onclick = () => {
+  const q = input.value;
+  input.value = "";
+  autosize();
+  ask(q);
+};
+
+const noticeInput = document.getElementById("notice-file");
+document.getElementById("btn-violation").onclick = () => noticeInput.click();
+noticeInput.onchange = () => {
+  const file = noticeInput.files?.[0];
+  noticeInput.value = "";           // let the same file be re-picked later
+  if (file) reviewNotice(file);
+};
+
+/* Drag a notice anywhere onto the page. */
+["dragenter", "dragover"].forEach(evt =>
+  document.addEventListener(evt, e => { e.preventDefault(); document.body.style.opacity = "0.85"; }));
+["dragleave", "drop"].forEach(evt =>
+  document.addEventListener(evt, e => { e.preventDefault(); document.body.style.opacity = ""; }));
+document.addEventListener("drop", e => {
+  const file = e.dataTransfer?.files?.[0];
+  if (file) reviewNotice(file);
+});
+
+document.getElementById("btn-new").onclick = startNewChat;
+document.getElementById("sb-new").onclick = startNewChat;
+document.getElementById("btn-sidebar").onclick = () =>
+  document.body.classList.toggle("sidebar-hidden");
+
+document.getElementById("btn-docs").onclick = async () => {
+  const dialog = document.getElementById("docs-dialog");
+  const body = document.getElementById("docs-body");
+  body.innerHTML = "<p>Loading…</p>";
+  dialog.showModal();
+  const docs = await (await fetch("/api/documents")).json();
+  const rows = docs.map(d => `
+    <tr>
+      <td><a href="/api/doc/${d.id}/file" target="_blank" rel="noopener">${esc(d.title)}</a></td>
+      <td>${esc(d.doc_type)}</td>
+      <td>${esc(d.category)}</td>
+      <td class="num-col">${d.doc_year || "—"}</td>
+      <td class="num-col">${d.page_count}</td>
+      <td class="num-col">${d.ocr_pages || "—"}</td>
+      <td class="num-col">${d.chunks}</td>
+    </tr>`).join("");
+  body.innerHTML = `<table>
+    <thead><tr><th>Title</th><th>Type</th><th>Folder</th><th>Year</th>
+    <th>Pages</th><th>OCR</th><th>Chunks</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+};
+
+function renderIntro() {
+  const intro = el("div", "intro");
+  intro.id = "intro";
+  intro.innerHTML = `
+    <h2>Ask anything about your HOA documents.</h2>
+    <p>Answers are drawn only from the indexed documents, with a citation to the
+       document and page behind every claim.</p>
+    <div class="examples"></div>`;
+  const examples = intro.querySelector(".examples");
+  EXAMPLES.forEach(q => {
+    const button = el("button", null, esc(q));
+    button.onclick = () => ask(q);
+    examples.appendChild(button);
+  });
+  thread.appendChild(intro);
+}
+
+(async function boot() {
+  renderIntro();
+  loadChatList();
+  try {
+    const s = await (await fetch("/api/status")).json();
+    if (s.auth_enabled) document.getElementById("logout-form").style.display = "";
+    document.getElementById("status").textContent =
+      `${s.documents} documents · ${s.pages} pages · ${s.chunks} chunks · ${s.chat_model}`;
+  } catch {
+    document.getElementById("status").textContent = "index unavailable";
+  }
+  input.focus();
+})();
+</script>
+</body>
+</html>
